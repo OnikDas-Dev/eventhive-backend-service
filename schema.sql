@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS events (
     organizer_id INTEGER NOT NULL,
     title VARCHAR(200) NOT NULL CHECK (char_length(trim(title)) > 0),
     description TEXT NOT NULL DEFAULT '',
+    category VARCHAR(100) NOT NULL DEFAULT 'general' CHECK (char_length(trim(category)) > 0),
     location VARCHAR(255) NOT NULL CHECK (char_length(trim(location)) > 0),
     event_date TIMESTAMPTZ NOT NULL,
     total_seats INTEGER NOT NULL CHECK (total_seats > 0),
@@ -51,6 +52,7 @@ CREATE TABLE IF NOT EXISTS bookings (
 );
 
 CREATE INDEX IF NOT EXISTS idx_events_organizer_id ON events (organizer_id);
+CREATE INDEX IF NOT EXISTS idx_events_category ON events (category);
 CREATE INDEX IF NOT EXISTS idx_events_event_date ON events (event_date);
 CREATE INDEX IF NOT EXISTS idx_bookings_user_id ON bookings (user_id);
 CREATE INDEX IF NOT EXISTS idx_bookings_event_id ON bookings (event_id);

@@ -29,3 +29,17 @@ export const registerRequestSchema = z.object({
 });
 
 export type RegisterRequestInput = z.infer<typeof registerRequestSchema>;
+
+export const loginRequestSchema = z.object({
+  email: z
+    .string({ error: "Email is required" })
+    .trim()
+    .toLowerCase()
+    .pipe(z.email("Please provide a valid email address")),
+  password: z
+    .string({ error: "Password is required" })
+    .min(1, "Password is required"),
+});
+
+export type LoginRequestInput = z.infer<typeof loginRequestSchema>;
+

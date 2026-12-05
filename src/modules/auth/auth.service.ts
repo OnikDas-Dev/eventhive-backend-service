@@ -1,4 +1,6 @@
 import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
+import { env } from "../../config/env.js";
 import { AppError } from "../../errors/AppError.js";
 import {
   findAccountByEmail,
@@ -8,10 +10,21 @@ import {
 import {
   ALLOWED_SIGNUP_ROLES,
   type AccountRole,
+  type LoginRequestInput,
   type RegisterRequestInput,
 } from "./auth.schemas.js";
 
 const HASH_COST_ROUNDS = 10;
+
+export interface LoginResult {
+  token: string;
+  user: {
+    id: number;
+    name: string;
+    email: string;
+    role: AccountRole;
+  };
+}
 
 function isPgUniqueConstraintError(error: unknown): boolean {
   return (
@@ -61,3 +74,40 @@ export async function createUserAccount(
     throw error;
   }
 }
+
+export async function authenticateUser(
+  input: LoginRequestInput
+): Promise<LoginResult> {
+  const normalizedEmail = input.email.trim().toLowerCase();
+  const user = await findAccountByEmail(normalizedEmail);
+
+  if (!user) {
+    throw new AppError("Invalid email or password", 401);
+  }
+
+  const isPasswordMatch = await bcrypt.compare(
+    input.password,
+    user.password_hash
+  );
+
+  if (!isPasswordMatch) {
+    throw new AppError("Invalid email or password", 401);
+  }
+
+  const token = jwt.sign(
+    { id: user.id, role: user.role },
+    env.JWT_SECRET,
+    { expiresIn: env.JWT_EXPIRES_IN as jwt.SignOptions["expiresIn"] }
+  );
+
+  return {
+    token,
+    user: {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+    },
+  };
+}
+

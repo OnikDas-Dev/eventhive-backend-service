@@ -1,5 +1,6 @@
 import express, { type Request, type Response } from "express";
 import { errorHandler, notFoundHandler } from "./middleware/error.middleware.js";
+import { authRouter } from "./modules/auth/auth.routes.js";
 
 export const app = express();
 
@@ -12,6 +13,8 @@ app.get("/health", (_req: Request, res: Response) => {
     timestamp: new Date().toISOString(),
   });
 });
+
+app.use("/api/v1/auth", authRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

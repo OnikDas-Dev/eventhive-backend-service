@@ -6,6 +6,14 @@ export const app = express();
 
 app.use(express.json());
 
+app.get("/", (_req: Request, res: Response) => {
+  res.status(200).json({
+    success: true,
+    message: "EventHive API is running",
+    data: null,
+  });
+});
+
 app.get("/health", (_req: Request, res: Response) => {
   res.status(200).json({
     success: true,

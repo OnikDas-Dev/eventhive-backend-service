@@ -39,15 +39,15 @@ CREATE TABLE IF NOT EXISTS events (
 
 CREATE TABLE IF NOT EXISTS bookings (
     id SERIAL PRIMARY KEY,
-    user_id INTEGER NOT NULL,
+    attendee_id INTEGER NOT NULL,
     event_id INTEGER NOT NULL,
     tickets_booked INTEGER NOT NULL DEFAULT 1 CHECK (tickets_booked > 0),
     total_price NUMERIC(10, 2) NOT NULL DEFAULT 0.00 CHECK (total_price >= 0),
     status VARCHAR(20) NOT NULL DEFAULT 'confirmed' CHECK (status IN ('confirmed', 'cancelled')),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT fk_bookings_user
-        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_bookings_attendee
+        FOREIGN KEY (attendee_id) REFERENCES users(id) ON DELETE CASCADE,
     CONSTRAINT fk_bookings_event
         FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE
 );
@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS bookings (
 CREATE INDEX IF NOT EXISTS idx_events_organizer_id ON events (organizer_id);
 CREATE INDEX IF NOT EXISTS idx_events_category ON events (category);
 CREATE INDEX IF NOT EXISTS idx_events_event_date ON events (event_date);
-CREATE INDEX IF NOT EXISTS idx_bookings_user_id ON bookings (user_id);
+CREATE INDEX IF NOT EXISTS idx_bookings_attendee_id ON bookings (attendee_id);
 CREATE INDEX IF NOT EXISTS idx_bookings_event_id ON bookings (event_id);
 
 DROP TRIGGER IF EXISTS trg_users_updated_at ON users;

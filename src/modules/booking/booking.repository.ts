@@ -5,7 +5,7 @@ export type BookingStatus = "confirmed" | "cancelled";
 
 export interface BookingRecord {
   id: number;
-  user_id: number;
+  attendee_id: number;
   event_id: number;
   tickets_booked: number;
   total_price: number;
@@ -42,7 +42,7 @@ export interface LockedBookingWithEventRow extends BookingRecord {
 
 const BOOKING_SELECT_COLUMNS = `
   id,
-  user_id,
+  attendee_id,
   event_id,
   tickets_booked,
   total_price::float8 AS total_price,
@@ -93,7 +93,7 @@ export async function insertBooking(
 ): Promise<BookingRecord> {
   const result = await client.query<BookingRecord>(
     `
-      INSERT INTO bookings (user_id, event_id, tickets_booked, total_price, status)
+      INSERT INTO bookings (attendee_id, event_id, tickets_booked, total_price, status)
       VALUES ($1, $2, $3, $4, 'confirmed')
       RETURNING ${BOOKING_SELECT_COLUMNS}
     `,
@@ -135,7 +135,7 @@ export async function findBookingsByUserId(
         b.created_at
       FROM bookings b
       JOIN events e ON e.id = b.event_id
-      WHERE b.user_id = $1
+      WHERE b.attendee_id = $1
       ORDER BY b.created_at DESC, b.id DESC
     `,
     [userId]
@@ -164,7 +164,7 @@ export async function findBookingForCancel(
     `
       SELECT
         b.id,
-        b.user_id,
+        b.attendee_id,
         b.event_id,
         b.tickets_booked,
         b.total_price::float8 AS total_price,

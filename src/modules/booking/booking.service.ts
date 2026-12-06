@@ -79,7 +79,7 @@ export async function cancelBooking(
       throw new AppError("Booking not found", 404);
     }
 
-    if (booking.user_id !== userId) {
+    if (booking.attendee_id !== userId) {
       throw new AppError("You are not allowed to cancel this booking", 403);
     }
 

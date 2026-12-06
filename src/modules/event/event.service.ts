@@ -3,10 +3,13 @@ import {
   deleteEventById,
   findEventById,
   findEvents,
+  findEventWithOrganizerById,
   findFallbackOrganizerId,
+  getConfirmedSoldTickets,
   insertEvent,
   updateEventById,
   type EventRecord,
+  type EventWithOrganizer,
   type UpdateEventRecordParams,
 } from "./event.repository.js";
 import type {
@@ -84,8 +87,8 @@ export async function getAllEvents(filters: EventQueryInput): Promise<{
   };
 }
 
-export async function getEventById(id: number): Promise<EventRecord> {
-  const event = await findEventById(id);
+export async function getEventById(id: number): Promise<EventWithOrganizer> {
+  const event = await findEventWithOrganizerById(id);
   if (!event) {
     throw new AppError("Event not found", 404);
   }
@@ -111,16 +114,16 @@ export async function updateEvent(
   };
 
   if (input.total_seats !== undefined) {
-    const bookedSeats = existing.total_seats - existing.available_seats;
-    if (input.total_seats < bookedSeats) {
+    const sold = await getConfirmedSoldTickets(id);
+    if (input.total_seats < sold) {
       throw new AppError(
-        `Total seats cannot be less than already booked seats (${bookedSeats})`,
+        `Total seats cannot be less than sold tickets (${sold})`,
         400
       );
     }
 
     updateParams.totalSeats = input.total_seats;
-    updateParams.availableSeats = input.total_seats - bookedSeats;
+    updateParams.availableSeats = input.total_seats - sold;
   }
 
   const updated = await updateEventById(id, updateParams);
@@ -132,6 +135,19 @@ export async function updateEvent(
 }
 
 export async function deleteEvent(id: number): Promise<void> {
+  const existing = await findEventById(id);
+  if (!existing) {
+    throw new AppError("Event not found", 404);
+  }
+
+  const sold = await getConfirmedSoldTickets(id);
+  if (sold > 0) {
+    throw new AppError(
+      "Cannot delete event that has confirmed bookings",
+      400
+    );
+  }
+
   const deleted = await deleteEventById(id);
   if (!deleted) {
     throw new AppError("Event not found", 404);

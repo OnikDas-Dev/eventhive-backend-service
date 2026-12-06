@@ -16,6 +16,14 @@ export interface EventRecord {
   updated_at: Date;
 }
 
+export interface EventWithOrganizer extends EventRecord {
+  organizer: {
+    id: number;
+    name: string;
+    email: string;
+  };
+}
+
 export interface CreateEventRecordParams {
   organizerId: number;
   title: string;
@@ -115,7 +123,7 @@ export async function findEvents(
     values.push(`%${filters.search}%`);
     const paramIndex = values.length;
     conditions.push(
-      `(title ILIKE $${paramIndex} OR description ILIKE $${paramIndex} OR location ILIKE $${paramIndex})`
+      `(title ILIKE $${paramIndex} OR description ILIKE $${paramIndex})`
     );
   }
 
@@ -171,6 +179,79 @@ export async function findEventById(id: number): Promise<EventRecord | null> {
     [id]
   );
   return result.rows[0] ?? null;
+}
+
+export async function findEventWithOrganizerById(
+  id: number
+): Promise<EventWithOrganizer | null> {
+  const result = await pool.query<
+    EventRecord & {
+      organizer_name: string;
+      organizer_email: string;
+    }
+  >(
+    `
+      SELECT
+        e.id,
+        e.organizer_id,
+        e.title,
+        e.description,
+        e.category,
+        e.event_date AS date,
+        e.location,
+        e.total_seats,
+        e.available_seats,
+        e.price::float8 AS price,
+        e.created_at,
+        e.updated_at,
+        u.name AS organizer_name,
+        u.email AS organizer_email
+      FROM events e
+      JOIN users u ON u.id = e.organizer_id
+      WHERE e.id = $1
+      LIMIT 1
+    `,
+    [id]
+  );
+
+  const row = result.rows[0];
+  if (!row) {
+    return null;
+  }
+
+  return {
+    id: row.id,
+    organizer_id: row.organizer_id,
+    title: row.title,
+    description: row.description,
+    category: row.category,
+    date: row.date,
+    location: row.location,
+    total_seats: row.total_seats,
+    available_seats: row.available_seats,
+    price: row.price,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+    organizer: {
+      id: row.organizer_id,
+      name: row.organizer_name,
+      email: row.organizer_email,
+    },
+  };
+}
+
+export async function getConfirmedSoldTickets(
+  eventId: number
+): Promise<number> {
+  const result = await pool.query<{ sold: number }>(
+    `
+      SELECT COALESCE(SUM(tickets_booked), 0)::int AS sold
+      FROM bookings
+      WHERE event_id = $1 AND status = 'confirmed'
+    `,
+    [eventId]
+  );
+  return result.rows[0]?.sold ?? 0;
 }
 
 export async function updateEventById(

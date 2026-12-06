@@ -1,8 +1,8 @@
 import type { NextFunction, Request, Response } from "express";
+import { AppError } from "../../errors/AppError.js";
 import {
   bookingIdParamSchema,
   createBookingSchema,
-  getBookingsUserIdSchema,
 } from "./booking.schemas.js";
 import {
   cancelBooking,
@@ -15,13 +15,18 @@ export async function createBookingController(
   res: Response,
   next: NextFunction
 ): Promise<void> {
+  if (!req.user) {
+    next(new AppError("Authentication required", 401));
+    return;
+  }
+
   const parsed = createBookingSchema.safeParse(req.body);
   if (!parsed.success) {
     next(parsed.error);
     return;
   }
 
-  const booking = await createBooking(parsed.data, req.user?.id);
+  const booking = await createBooking(parsed.data, req.user.id);
 
   res.status(201).json({
     success: true,
@@ -35,14 +40,12 @@ export async function getBookingsController(
   res: Response,
   next: NextFunction
 ): Promise<void> {
-  const rawUserId = req.query.user_id ?? (req.body as { user_id?: unknown } | undefined)?.user_id;
-  const parsed = getBookingsUserIdSchema.safeParse({ user_id: rawUserId });
-  if (!parsed.success) {
-    next(parsed.error);
+  if (!req.user) {
+    next(new AppError("Authentication required", 401));
     return;
   }
 
-  const bookings = await getUserBookings(req.user?.id, parsed.data.user_id);
+  const bookings = await getUserBookings(req.user.id);
 
   res.status(200).json({
     success: true,
@@ -56,13 +59,18 @@ export async function cancelBookingController(
   res: Response,
   next: NextFunction
 ): Promise<void> {
+  if (!req.user) {
+    next(new AppError("Authentication required", 401));
+    return;
+  }
+
   const parsed = bookingIdParamSchema.safeParse(req.params);
   if (!parsed.success) {
     next(parsed.error);
     return;
   }
 
-  const cancelledBooking = await cancelBooking(parsed.data.id, req.user?.id);
+  const cancelledBooking = await cancelBooking(parsed.data.id, req.user.id);
 
   res.status(200).json({
     success: true,

@@ -3,8 +3,15 @@ import {
   createEventSchema,
   eventIdParamSchema,
   eventQuerySchema,
+  updateEventSchema,
 } from "./event.schemas.js";
-import { createEvent, getAllEvents, getEventById } from "./event.service.js";
+import {
+  createEvent,
+  deleteEvent,
+  getAllEvents,
+  getEventById,
+  updateEvent,
+} from "./event.service.js";
 
 export async function createEventController(
   req: Request,
@@ -64,6 +71,55 @@ export async function getEventByIdController(
     success: true,
     message: "Event retrieved successfully",
     data: event,
+  });
+}
+
+export async function updateEventController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  const paramResult = eventIdParamSchema.safeParse(req.params);
+  if (!paramResult.success) {
+    next(paramResult.error);
+    return;
+  }
+
+  const bodyResult = updateEventSchema.safeParse(req.body);
+  if (!bodyResult.success) {
+    next(bodyResult.error);
+    return;
+  }
+
+  const updatedEvent = await updateEvent(
+    paramResult.data.id,
+    bodyResult.data
+  );
+
+  res.status(200).json({
+    success: true,
+    message: "Event updated successfully",
+    data: updatedEvent,
+  });
+}
+
+export async function deleteEventController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  const paramResult = eventIdParamSchema.safeParse(req.params);
+  if (!paramResult.success) {
+    next(paramResult.error);
+    return;
+  }
+
+  await deleteEvent(paramResult.data.id);
+
+  res.status(200).json({
+    success: true,
+    message: "Event deleted successfully",
+    data: null,
   });
 }
 

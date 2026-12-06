@@ -1,12 +1,19 @@
 import { AppError } from "../../errors/AppError.js";
 import {
+  deleteEventById,
   findEventById,
   findEvents,
   findFallbackOrganizerId,
   insertEvent,
+  updateEventById,
   type EventRecord,
+  type UpdateEventRecordParams,
 } from "./event.repository.js";
-import type { CreateEventInput, EventQueryInput } from "./event.schemas.js";
+import type {
+  CreateEventInput,
+  EventQueryInput,
+  UpdateEventInput,
+} from "./event.schemas.js";
 
 function isPgForeignKeyError(error: unknown): boolean {
   return (
@@ -83,5 +90,51 @@ export async function getEventById(id: number): Promise<EventRecord> {
     throw new AppError("Event not found", 404);
   }
   return event;
+}
+
+export async function updateEvent(
+  id: number,
+  input: UpdateEventInput
+): Promise<EventRecord> {
+  const existing = await findEventById(id);
+  if (!existing) {
+    throw new AppError("Event not found", 404);
+  }
+
+  const updateParams: UpdateEventRecordParams = {
+    title: input.title,
+    description: input.description,
+    category: input.category,
+    date: input.date,
+    location: input.location,
+    price: input.price,
+  };
+
+  if (input.total_seats !== undefined) {
+    const bookedSeats = existing.total_seats - existing.available_seats;
+    if (input.total_seats < bookedSeats) {
+      throw new AppError(
+        `Total seats cannot be less than already booked seats (${bookedSeats})`,
+        400
+      );
+    }
+
+    updateParams.totalSeats = input.total_seats;
+    updateParams.availableSeats = input.total_seats - bookedSeats;
+  }
+
+  const updated = await updateEventById(id, updateParams);
+  if (!updated) {
+    throw new AppError("Event not found", 404);
+  }
+
+  return updated;
+}
+
+export async function deleteEvent(id: number): Promise<void> {
+  const deleted = await deleteEventById(id);
+  if (!deleted) {
+    throw new AppError("Event not found", 404);
+  }
 }
 

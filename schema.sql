@@ -41,7 +41,8 @@ CREATE TABLE IF NOT EXISTS bookings (
     id SERIAL PRIMARY KEY,
     user_id INTEGER NOT NULL,
     event_id INTEGER NOT NULL,
-    seats_booked INTEGER NOT NULL DEFAULT 1 CHECK (seats_booked > 0),
+    tickets_booked INTEGER NOT NULL DEFAULT 1 CHECK (tickets_booked > 0),
+    total_price NUMERIC(10, 2) NOT NULL DEFAULT 0.00 CHECK (total_price >= 0),
     status VARCHAR(20) NOT NULL DEFAULT 'confirmed' CHECK (status IN ('confirmed', 'cancelled')),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -56,9 +57,6 @@ CREATE INDEX IF NOT EXISTS idx_events_category ON events (category);
 CREATE INDEX IF NOT EXISTS idx_events_event_date ON events (event_date);
 CREATE INDEX IF NOT EXISTS idx_bookings_user_id ON bookings (user_id);
 CREATE INDEX IF NOT EXISTS idx_bookings_event_id ON bookings (event_id);
-CREATE UNIQUE INDEX IF NOT EXISTS uq_active_booking_user_event
-    ON bookings (user_id, event_id)
-    WHERE status = 'confirmed';
 
 DROP TRIGGER IF EXISTS trg_users_updated_at ON users;
 CREATE TRIGGER trg_users_updated_at

@@ -4,7 +4,6 @@ import {
   findEventById,
   findEvents,
   findEventWithOrganizerById,
-  findFallbackOrganizerId,
   getConfirmedSoldTickets,
   insertEvent,
   updateEventById,
@@ -18,50 +17,21 @@ import type {
   UpdateEventInput,
 } from "./event.schemas.js";
 
-function isPgForeignKeyError(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    (error as { code?: string }).code === "23503"
-  );
-}
-
 export async function createEvent(
   input: CreateEventInput,
-  authUserId?: number
+  organizerId: number
 ): Promise<EventRecord> {
-  let organizerId = authUserId ?? input.organizer_id;
-
-  if (!organizerId) {
-    const fallbackId = await findFallbackOrganizerId();
-    if (!fallbackId) {
-      throw new AppError(
-        "No user found to assign as organizer. Please register a user first or pass organizer_id.",
-        400
-      );
-    }
-    organizerId = fallbackId;
-  }
-
-  try {
-    return await insertEvent({
-      organizerId,
-      title: input.title,
-      description: input.description,
-      category: input.category,
-      date: input.date,
-      location: input.location,
-      totalSeats: input.total_seats,
-      availableSeats: input.total_seats,
-      price: input.price,
-    });
-  } catch (error) {
-    if (isPgForeignKeyError(error)) {
-      throw new AppError("Invalid organizer_id: user does not exist", 400);
-    }
-    throw error;
-  }
+  return insertEvent({
+    organizerId,
+    title: input.title,
+    description: input.description,
+    category: input.category,
+    date: input.date,
+    location: input.location,
+    totalSeats: input.total_seats,
+    availableSeats: input.total_seats,
+    price: input.price,
+  });
 }
 
 export async function getAllEvents(filters: EventQueryInput): Promise<{
@@ -97,11 +67,16 @@ export async function getEventById(id: number): Promise<EventWithOrganizer> {
 
 export async function updateEvent(
   id: number,
-  input: UpdateEventInput
+  input: UpdateEventInput,
+  organizerId: number
 ): Promise<EventRecord> {
   const existing = await findEventById(id);
   if (!existing) {
     throw new AppError("Event not found", 404);
+  }
+
+  if (existing.organizer_id !== organizerId) {
+    throw new AppError("You are not allowed to update this event", 403);
   }
 
   const updateParams: UpdateEventRecordParams = {
@@ -134,10 +109,17 @@ export async function updateEvent(
   return updated;
 }
 
-export async function deleteEvent(id: number): Promise<void> {
+export async function deleteEvent(
+  id: number,
+  organizerId: number
+): Promise<void> {
   const existing = await findEventById(id);
   if (!existing) {
     throw new AppError("Event not found", 404);
+  }
+
+  if (existing.organizer_id !== organizerId) {
+    throw new AppError("You are not allowed to delete this event", 403);
   }
 
   const sold = await getConfirmedSoldTickets(id);

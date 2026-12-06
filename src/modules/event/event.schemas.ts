@@ -26,7 +26,6 @@ export const createEventSchema = z.object({
     .number({ error: "Price must be a valid number" })
     .min(0, "Price cannot be negative")
     .default(0),
-  organizer_id: z.coerce.number().int().positive().optional(),
 });
 
 export const eventQuerySchema = z.object({

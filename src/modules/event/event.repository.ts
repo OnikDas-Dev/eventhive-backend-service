@@ -62,18 +62,6 @@ const EVENT_SELECT_COLUMNS = `
   updated_at
 `;
 
-export async function findFallbackOrganizerId(): Promise<number | null> {
-  const result = await pool.query<{ id: number }>(
-    `
-      SELECT id
-      FROM users
-      ORDER BY CASE WHEN role = 'organizer' THEN 0 ELSE 1 END, id ASC
-      LIMIT 1
-    `
-  );
-  return result.rows[0]?.id ?? null;
-}
-
 export async function insertEvent(
   params: CreateEventRecordParams
 ): Promise<EventRecord> {

@@ -47,3 +47,44 @@ export const eventIdParamSchema = z.object({
 export type CreateEventInput = z.infer<typeof createEventSchema>;
 export type EventQueryInput = z.infer<typeof eventQuerySchema>;
 
+export const updateEventSchema = z
+  .object({
+    title: z
+      .string()
+      .trim()
+      .min(1, "Title cannot be empty")
+      .max(200, "Title must not exceed 200 characters")
+      .optional(),
+    description: z.string().trim().optional(),
+    category: z
+      .string()
+      .trim()
+      .min(1, "Category cannot be empty")
+      .max(100, "Category must not exceed 100 characters")
+      .optional(),
+    date: z.coerce
+      .date({ error: "Please provide a valid event date" })
+      .optional(),
+    location: z
+      .string()
+      .trim()
+      .min(1, "Location cannot be empty")
+      .max(255, "Location must not exceed 255 characters")
+      .optional(),
+    total_seats: z.coerce
+      .number({ error: "Total seats must be a valid number" })
+      .int("Total seats must be a whole number")
+      .positive("Total seats must be greater than 0")
+      .optional(),
+    price: z.coerce
+      .number({ error: "Price must be a valid number" })
+      .min(0, "Price cannot be negative")
+      .optional(),
+  })
+  .refine(
+    (data) => Object.values(data).some((value) => value !== undefined),
+    { message: "At least one field must be provided to update" }
+  );
+
+export type UpdateEventInput = z.infer<typeof updateEventSchema>;
+

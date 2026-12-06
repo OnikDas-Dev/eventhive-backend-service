@@ -28,6 +28,17 @@ export interface CreateEventRecordParams {
   price: number;
 }
 
+export interface UpdateEventRecordParams {
+  title?: string;
+  description?: string;
+  category?: string;
+  date?: Date;
+  location?: string;
+  totalSeats?: number;
+  availableSeats?: number;
+  price?: number;
+}
+
 const EVENT_SELECT_COLUMNS = `
   id,
   organizer_id,
@@ -160,5 +171,59 @@ export async function findEventById(id: number): Promise<EventRecord | null> {
     [id]
   );
   return result.rows[0] ?? null;
+}
+
+export async function updateEventById(
+  id: number,
+  params: UpdateEventRecordParams
+): Promise<EventRecord | null> {
+  const fields: string[] = [];
+  const values: unknown[] = [];
+
+  const columnMap: Array<[keyof UpdateEventRecordParams, string]> = [
+    ["title", "title"],
+    ["description", "description"],
+    ["category", "category"],
+    ["date", "event_date"],
+    ["location", "location"],
+    ["totalSeats", "total_seats"],
+    ["availableSeats", "available_seats"],
+    ["price", "price"],
+  ];
+
+  for (const [key, column] of columnMap) {
+    const value = params[key];
+    if (value !== undefined) {
+      values.push(value);
+      fields.push(`${column} = $${values.length}`);
+    }
+  }
+
+  if (fields.length === 0) {
+    return findEventById(id);
+  }
+
+  values.push(id);
+  const idParam = values.length;
+
+  const result = await pool.query<EventRecord>(
+    `
+      UPDATE events
+      SET ${fields.join(", ")}, updated_at = NOW()
+      WHERE id = $${idParam}
+      RETURNING ${EVENT_SELECT_COLUMNS}
+    `,
+    values
+  );
+
+  return result.rows[0] ?? null;
+}
+
+export async function deleteEventById(id: number): Promise<boolean> {
+  const result = await pool.query(
+    `DELETE FROM events WHERE id = $1 RETURNING id`,
+    [id]
+  );
+  return (result.rowCount ?? 0) > 0;
 }
 

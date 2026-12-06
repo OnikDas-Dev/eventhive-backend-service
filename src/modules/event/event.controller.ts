@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
+import { AppError } from "../../errors/AppError.js";
 import {
   createEventSchema,
   eventIdParamSchema,
@@ -18,13 +19,18 @@ export async function createEventController(
   res: Response,
   next: NextFunction
 ): Promise<void> {
+  if (!req.user) {
+    next(new AppError("Authentication required", 401));
+    return;
+  }
+
   const parsed = createEventSchema.safeParse(req.body);
   if (!parsed.success) {
     next(parsed.error);
     return;
   }
 
-  const event = await createEvent(parsed.data, req.user?.id);
+  const event = await createEvent(parsed.data, req.user.id);
 
   res.status(201).json({
     success: true,
@@ -79,6 +85,11 @@ export async function updateEventController(
   res: Response,
   next: NextFunction
 ): Promise<void> {
+  if (!req.user) {
+    next(new AppError("Authentication required", 401));
+    return;
+  }
+
   const paramResult = eventIdParamSchema.safeParse(req.params);
   if (!paramResult.success) {
     next(paramResult.error);
@@ -93,7 +104,8 @@ export async function updateEventController(
 
   const updatedEvent = await updateEvent(
     paramResult.data.id,
-    bodyResult.data
+    bodyResult.data,
+    req.user.id
   );
 
   res.status(200).json({
@@ -108,13 +120,18 @@ export async function deleteEventController(
   res: Response,
   next: NextFunction
 ): Promise<void> {
+  if (!req.user) {
+    next(new AppError("Authentication required", 401));
+    return;
+  }
+
   const paramResult = eventIdParamSchema.safeParse(req.params);
   if (!paramResult.success) {
     next(paramResult.error);
     return;
   }
 
-  await deleteEvent(paramResult.data.id);
+  await deleteEvent(paramResult.data.id, req.user.id);
 
   res.status(200).json({
     success: true,

@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { authenticate, authorizeRoles } from "../../middleware/auth.middleware.js";
 import {
   createEventController,
   deleteEventController,
@@ -9,9 +10,23 @@ import {
 
 export const eventRouter = Router();
 
-eventRouter.post("/", createEventController);
+eventRouter.post(
+  "/",
+  authenticate,
+  authorizeRoles("organizer"),
+  createEventController
+);
 eventRouter.get("/", getEventsController);
 eventRouter.get("/:id", getEventByIdController);
-eventRouter.patch("/:id", updateEventController);
-eventRouter.delete("/:id", deleteEventController);
-
+eventRouter.patch(
+  "/:id",
+  authenticate,
+  authorizeRoles("organizer"),
+  updateEventController
+);
+eventRouter.delete(
+  "/:id",
+  authenticate,
+  authorizeRoles("organizer"),
+  deleteEventController
+);

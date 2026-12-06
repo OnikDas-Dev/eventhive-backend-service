@@ -43,13 +43,17 @@ async function shutdown(signal: string): Promise<void> {
   });
 }
 
-process.on("SIGINT", () => {
-  void shutdown("SIGINT");
-});
+if (!process.env.VERCEL) {
+  process.on("SIGINT", () => {
+    void shutdown("SIGINT");
+  });
 
-process.on("SIGTERM", () => {
-  void shutdown("SIGTERM");
-});
+  process.on("SIGTERM", () => {
+    void shutdown("SIGTERM");
+  });
 
-void startServer();
+  void startServer();
+}
 
+export { app };
+export default app;

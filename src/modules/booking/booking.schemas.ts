@@ -9,15 +9,6 @@ export const createBookingSchema = z.object({
     .number({ error: "Tickets booked is required" })
     .int("Tickets booked must be a whole number")
     .positive("Tickets booked must be greater than 0"),
-  user_id: z.coerce.number().int().positive().optional(),
-});
-
-export const getBookingsUserIdSchema = z.object({
-  user_id: z.coerce
-    .number({ error: "User ID must be a valid number" })
-    .int("User ID must be a whole number")
-    .positive("User ID must be a positive number")
-    .optional(),
 });
 
 export const bookingIdParamSchema = z.object({

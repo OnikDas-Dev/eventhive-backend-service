@@ -5,7 +5,6 @@ import {
   findBookingForCancel,
   findBookingsByUserId,
   findEventForBooking,
-  findFallbackAttendeeId,
   insertBooking,
   markBookingCancelled,
   type BookingRecord,
@@ -13,38 +12,10 @@ import {
 } from "./booking.repository.js";
 import type { CreateBookingInput } from "./booking.schemas.js";
 
-function getPgErrorCode(error: unknown): string | undefined {
-  if (typeof error === "object" && error !== null && "code" in error) {
-    return (error as { code?: string }).code;
-  }
-  return undefined;
-}
-
-async function resolveTargetUserId(
-  authUserId?: number,
-  requestedUserId?: number
-): Promise<number> {
-  const directUserId = authUserId ?? requestedUserId;
-  if (directUserId) {
-    return directUserId;
-  }
-
-  const fallbackId = await findFallbackAttendeeId();
-  if (!fallbackId) {
-    throw new AppError(
-      "No user found to process booking. Please register a user first or pass user_id.",
-      400
-    );
-  }
-
-  return fallbackId;
-}
-
 export async function createBooking(
   input: CreateBookingInput,
-  authUserId?: number
+  userId: number
 ): Promise<BookingRecord> {
-  const userId = await resolveTargetUserId(authUserId, input.user_id);
   const client = await pool.connect();
 
   try {
@@ -82,11 +53,6 @@ export async function createBooking(
     return booking;
   } catch (error) {
     await client.query("ROLLBACK").catch(() => undefined);
-
-    if (getPgErrorCode(error) === "23503") {
-      throw new AppError("Invalid user_id: user does not exist", 400);
-    }
-
     throw error;
   } finally {
     client.release();
@@ -94,16 +60,14 @@ export async function createBooking(
 }
 
 export async function getUserBookings(
-  authUserId?: number,
-  requestedUserId?: number
+  userId: number
 ): Promise<UserBookingItem[]> {
-  const userId = await resolveTargetUserId(authUserId, requestedUserId);
   return findBookingsByUserId(userId);
 }
 
 export async function cancelBooking(
   bookingId: number,
-  authUserId?: number
+  userId: number
 ): Promise<BookingRecord> {
   const client = await pool.connect();
 
@@ -115,7 +79,7 @@ export async function cancelBooking(
       throw new AppError("Booking not found", 404);
     }
 
-    if (authUserId !== undefined && booking.user_id !== authUserId) {
+    if (booking.user_id !== userId) {
       throw new AppError("You are not allowed to cancel this booking", 403);
     }
 

@@ -1,5 +1,6 @@
 import { pool } from "../../config/db.js";
 import { AppError } from "../../errors/AppError.js";
+import { formatMoney } from "../../utils/format.js";
 import {
   adjustEventAvailableSeats,
   findBookingForCancel,
@@ -38,7 +39,7 @@ export async function createBooking(
       throw new AppError("Not enough seats available", 400);
     }
 
-    const totalPrice = Number((event.price * input.tickets_booked).toFixed(2));
+    const totalPrice = formatMoney(Number(event.price) * input.tickets_booked);
 
     await adjustEventAvailableSeats(client, event.id, -input.tickets_booked);
 

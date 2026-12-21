@@ -1,4 +1,5 @@
 import { pool } from "../../config/db.js";
+import { formatMoney } from "../../utils/format.js";
 import type { EventQueryInput } from "./event.schemas.js";
 
 export interface EventRecord {
@@ -11,7 +12,7 @@ export interface EventRecord {
   location: string;
   total_seats: number;
   available_seats: number;
-  price: number;
+  price: string;
   created_at: Date;
   updated_at: Date;
 }
@@ -57,10 +58,17 @@ const EVENT_SELECT_COLUMNS = `
   location,
   total_seats,
   available_seats,
-  price::float8 AS price,
+  price,
   created_at,
   updated_at
 `;
+
+function mapEventRow(row: EventRecord): EventRecord {
+  return {
+    ...row,
+    price: formatMoney(row.price),
+  };
+}
 
 export async function insertEvent(
   params: CreateEventRecordParams
@@ -98,7 +106,7 @@ export async function insertEvent(
     throw new Error("Failed to create event");
   }
 
-  return created;
+  return mapEventRow(created);
 }
 
 export async function findEvents(
@@ -151,7 +159,7 @@ export async function findEvents(
   );
 
   return {
-    events: listResult.rows,
+    events: listResult.rows.map(mapEventRow),
     total,
   };
 }
@@ -166,7 +174,8 @@ export async function findEventById(id: number): Promise<EventRecord | null> {
     `,
     [id]
   );
-  return result.rows[0] ?? null;
+  const row = result.rows[0];
+  return row ? mapEventRow(row) : null;
 }
 
 export async function findEventWithOrganizerById(
@@ -189,7 +198,7 @@ export async function findEventWithOrganizerById(
         e.location,
         e.total_seats,
         e.available_seats,
-        e.price::float8 AS price,
+        e.price,
         e.created_at,
         e.updated_at,
         u.name AS organizer_name,
@@ -217,7 +226,7 @@ export async function findEventWithOrganizerById(
     location: row.location,
     total_seats: row.total_seats,
     available_seats: row.available_seats,
-    price: row.price,
+    price: formatMoney(row.price),
     created_at: row.created_at,
     updated_at: row.updated_at,
     organizer: {
@@ -285,7 +294,8 @@ export async function updateEventById(
     values
   );
 
-  return result.rows[0] ?? null;
+  const row = result.rows[0];
+  return row ? mapEventRow(row) : null;
 }
 
 export async function deleteEventById(id: number): Promise<boolean> {

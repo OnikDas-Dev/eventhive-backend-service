@@ -1,5 +1,6 @@
 import type { PoolClient } from "pg";
 import { pool } from "../../config/db.js";
+import { formatMoney } from "../../utils/format.js";
 
 export type BookingStatus = "confirmed" | "cancelled";
 
@@ -8,7 +9,7 @@ export interface BookingRecord {
   attendee_id: number;
   event_id: number;
   tickets_booked: number;
-  total_price: number;
+  total_price: string;
   status: BookingStatus;
   created_at: Date;
   updated_at: Date;
@@ -23,7 +24,7 @@ export interface UserBookingItem {
     location: string;
   };
   tickets_booked: number;
-  total_price: number;
+  total_price: string;
   status: BookingStatus;
   created_at: Date;
 }
@@ -33,7 +34,7 @@ export interface LockedEventRow {
   organizer_id: number;
   event_date: Date;
   available_seats: number;
-  price: number;
+  price: string;
 }
 
 export interface LockedBookingWithEventRow extends BookingRecord {
@@ -45,11 +46,18 @@ const BOOKING_SELECT_COLUMNS = `
   attendee_id,
   event_id,
   tickets_booked,
-  total_price::float8 AS total_price,
+  total_price,
   status,
   created_at,
   updated_at
 `;
+
+function mapBookingRow(row: BookingRecord): BookingRecord {
+  return {
+    ...row,
+    total_price: formatMoney(row.total_price),
+  };
+}
 
 export async function findEventForBooking(
   client: PoolClient,
@@ -57,7 +65,7 @@ export async function findEventForBooking(
 ): Promise<LockedEventRow | null> {
   const result = await client.query<LockedEventRow>(
     `
-      SELECT id, organizer_id, event_date, available_seats, price::float8 AS price
+      SELECT id, organizer_id, event_date, available_seats, price
       FROM events
       WHERE id = $1
       FOR UPDATE
@@ -88,7 +96,7 @@ export async function insertBooking(
     userId: number;
     eventId: number;
     ticketsBooked: number;
-    totalPrice: number;
+    totalPrice: string;
   }
 ): Promise<BookingRecord> {
   const result = await client.query<BookingRecord>(
@@ -105,7 +113,7 @@ export async function insertBooking(
     throw new Error("Failed to create booking");
   }
 
-  return booking;
+  return mapBookingRow(booking);
 }
 
 export async function findBookingsByUserId(
@@ -118,7 +126,7 @@ export async function findBookingsByUserId(
     event_date: Date;
     event_location: string;
     tickets_booked: number;
-    total_price: number;
+    total_price: string;
     status: BookingStatus;
     created_at: Date;
   }>(
@@ -130,7 +138,7 @@ export async function findBookingsByUserId(
         e.event_date,
         e.location AS event_location,
         b.tickets_booked,
-        b.total_price::float8 AS total_price,
+        b.total_price,
         b.status,
         b.created_at
       FROM bookings b
@@ -150,7 +158,7 @@ export async function findBookingsByUserId(
       location: row.event_location,
     },
     tickets_booked: row.tickets_booked,
-    total_price: row.total_price,
+    total_price: formatMoney(row.total_price),
     status: row.status,
     created_at: row.created_at,
   }));
@@ -167,7 +175,7 @@ export async function findBookingForCancel(
         b.attendee_id,
         b.event_id,
         b.tickets_booked,
-        b.total_price::float8 AS total_price,
+        b.total_price,
         b.status,
         b.created_at,
         b.updated_at,
@@ -179,7 +187,14 @@ export async function findBookingForCancel(
     `,
     [bookingId]
   );
-  return result.rows[0] ?? null;
+  const row = result.rows[0];
+  if (!row) {
+    return null;
+  }
+  return {
+    ...row,
+    total_price: formatMoney(row.total_price),
+  };
 }
 
 export async function markBookingCancelled(
@@ -201,5 +216,5 @@ export async function markBookingCancelled(
     throw new Error("Failed to cancel booking");
   }
 
-  return updated;
+  return mapBookingRow(updated);
 }
